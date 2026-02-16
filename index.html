@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Weather App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root {
+    --bg-gradient: linear-gradient(135deg, #1e3c72, #2a5298);
+    --text-color: white;
+    --glass-bg: rgba(255, 255, 255, 0.1);
+    --glass-border: rgba(255, 255, 255, 0.2);
+    --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+    --input-bg: rgba(255, 255, 255, 0.2);
+    --btn-bg: rgba(0, 198, 255, 0.6);
+}
+
+body.light-mode {
+    --bg-gradient: linear-gradient(135deg, #89f7fe, #66a6ff);
+    --text-color: #333;
+    --glass-bg: rgba(255, 255, 255, 0.4);
+    --glass-border: rgba(255, 255, 255, 0.6);
+    --glass-shadow: 0 8px 32px 0 rgba(100, 100, 100, 0.2);
+    --input-bg: rgba(255, 255, 255, 0.6);
+    --btn-bg: rgba(0, 120, 255, 0.6);
+}
+
+body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-gradient);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    color: var(--text-color);
+    overflow: hidden;
+    transition: background 0.5s ease;
+}
+
+/* Asosiy konteyner (Device wrapper) */
+#app-wrapper {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: all 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+    position: relative;
+    overflow: hidden;
+}
+
+/* Telefon rejimi */
+#app-wrapper.mobile-mode {
+    width: 375px;
+    height: 812px;
+    border-radius: 40px;
+    border: 12px solid #333;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    background: var(--bg-gradient); /* Ichki fon */
+    overflow-y: auto; /* Scroll bo'lishi uchun */
+}
+
+/* Telefon rejimida ichki elementlarni moslashtirish */
+#app-wrapper.mobile-mode .card {
+    width: 90%;
+    padding: 20px;
+}
+#app-wrapper.mobile-mode h1 { font-size: 32px; }
+#app-wrapper.mobile-mode h2 { font-size: 20px; }
+#app-wrapper.mobile-mode input, 
+#app-wrapper.mobile-mode button { font-size: 14px; padding: 10px; }
+}
+
+/* Glassmorphism Card */
+.card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    padding: 30px;
+    border-radius: 25px;
+    text-align: center;
+    width: 85%;
+    max-width: 320px;
+    transition: all 0.3s ease;
+}
+
+h1 { margin: 10px 0; font-size: 40px; font-weight: 700; }
+h2 { margin-bottom: 20px; font-weight: 600; }
+
+.input-group {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 15px;
+    width: 100%;
+}
+
+input {
+    padding: 12px;
+    width: 60%;
+    border: 1px solid var(--glass-border);
+    border-radius: 15px;
+    background: var(--input-bg);
+    color: var(--text-color);
+    outline: none;
+    font-size: 16px;
+    transition: 0.3s;
+}
+input::placeholder { color: var(--text-color); opacity: 0.7; }
+
+button {
+    padding: 12px 25px;
+    border: 1px solid var(--glass-border);
+    border-radius: 15px;
+    background: var(--btn-bg);
+    color: white;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 600;
+    backdrop-filter: blur(5px);
+    transition: transform 0.2s, background 0.3s;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+button:active { transform: scale(0.95); }
+
+.location-btn {
+    background: rgba(46, 204, 113, 0.6); /* Yashilroq rang */
+    padding: 12px;
+}
+
+/* Sozlamalar Paneli (Sidebar) */
+.settings-panel {
+    position: fixed;
+    right: 20px;
+    top: 20px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(15px);
+    padding: 15px;
+    border-radius: 20px;
+    border: 1px solid var(--glass-border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 1000;
+    box-shadow: var(--glass-shadow);
+}
+
+.settings-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.settings-label {
+    font-size: 12px;
+    opacity: 0.8;
+    text-align: center;
+}
+
+.icon-btn {
+    background: rgba(255,255,255,0.2);
+    padding: 8px;
+    border-radius: 10px;
+    font-size: 14px;
+    width: 100%;
+}
+.icon-btn.active {
+    background: var(--btn-bg);
+    border: 1px solid white;
+}
+
+.details-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 20px;
+    font-size: 14px;
+    text-align: left;
+    background: rgba(0,0,0,0.1);
+    padding: 15px;
+    border-radius: 15px;
+}
+</style>
+</head>
+<body>
+
+<!-- Sozlamalar Paneli -->
+<div class="settings-panel">
+    <div class="settings-group">
+        <span class="settings-label" id="lbl_device">Qurilma</span>
+        <button class="icon-btn active" onclick="setDevice('desktop')" id="btn_desktop">💻</button>
+        <button class="icon-btn" onclick="setDevice('mobile')" id="btn_mobile">📱</button>
+    </div>
+    <div class="settings-group">
+        <span class="settings-label" id="lbl_theme">Mavzu</span>
+        <button class="icon-btn" onclick="toggleTheme()" id="btn_theme">🌙 / ☀️</button>
+    </div>
+    <div class="settings-group">
+        <span class="settings-label" id="lbl_lang">Til</span>
+        <button class="icon-btn" onclick="setLang('uz')">🇺🇿 UZ</button>
+        <button class="icon-btn" onclick="setLang('ru')">🇷🇺 RU</button>
+        <button class="icon-btn" onclick="setLang('en')">🇬🇧 EN</button>
+    </div>
+</div>
+
+<!-- Asosiy Ilova -->
+<div id="app-wrapper">
+    <div class="card">
+        <h2 id="app_title">🌤 Ob-havo</h2>
+        <div class="input-group">
+            <input type="text" id="city" placeholder="Shahar nomi">
+            <button class="location-btn" onclick="getLocation()" id="btn_loc">📍</button>
+        </div>
+        <button onclick="getWeather()" id="btn_check">Ko‘rish</button>
+        <div id="result"></div>
+    </div>
+</div>
+
+<script>
+const apiKey = "OPENWEATHER_API_KEYINGIZ";
+
+// Tarjimalar
+const translations = {
+    uz: {
+        title: "🌤 Ob-havo",
+        placeholder: "Shahar nomi...",
+        btn: "Ko‘rish",
+        device: "Qurilma",
+        theme: "Mavzu",
+        lang: "Til",
+        error_empty: "❗ Shahar nomini kiriting",
+        error_not_found: "❌ Shahar topilmadi",
+        error_net: "⚠ Internet xatosi",
+        humidity: "Namlik",
+        wind: "Shamol",
+        feels_like: "His qilinishi",
+        pressure: "Bosim",
+        loc_access: "📍 Joylashuvni aniqlash...",
+        loc_denied: "❌ Joylashuvga ruxsat berilmadi"
+    },
+    ru: {
+        title: "🌤 Погода",
+        placeholder: "Название города...",
+        btn: "Показать",
+        device: "Устр-во",
+        theme: "Тема",
+        lang: "Язык",
+        error_empty: "❗ Введите название города",
+        error_not_found: "❌ Город не найден",
+        error_net: "⚠ Ошибка сети",
+        humidity: "Влажность",
+        wind: "Ветер",
+        feels_like: "Ощущается",
+        pressure: "Давление",
+        loc_access: "📍 Определение местоположения...",
+        loc_denied: "❌ Доступ к геопозиции запрещен"
+    },
+    en: {
+        title: "🌤 Weather",
+        placeholder: "City name...",
+        btn: "Check",
+        device: "Device",
+        theme: "Theme",
+        lang: "Lang",
+        error_empty: "❗ Enter city name",
+        error_not_found: "❌ City not found",
+        error_net: "⚠ Network error",
+        humidity: "Humidity",
+        wind: "Wind",
+        feels_like: "Feels like",
+        pressure: "Pressure",
+        loc_access: "📍 Locating...",
+        loc_denied: "❌ Location denied"
+    }
+};
+
+let currentLang = 'uz';
+
+function setLang(lang) {
+    currentLang = lang;
+    const t = translations[lang];
+    
+    document.getElementById('app_title').innerText = t.title;
+    document.getElementById('city').placeholder = t.placeholder;
+    document.getElementById('btn_check').innerText = t.btn;
+    document.getElementById('lbl_device').innerText = t.device;
+    document.getElementById('lbl_theme').innerText = t.theme;
+    document.getElementById('lbl_lang').innerText = t.lang;
+    
+    // Agar natija ko'rsatilgan bo'lsa, uni tozalash yoki yangilash mumkin
+    document.getElementById('result').innerHTML = "";
+}
+
+function setDevice(mode) {
+    const wrapper = document.getElementById('app-wrapper');
+    const btnDesktop = document.getElementById('btn_desktop');
+    const btnMobile = document.getElementById('btn_mobile');
+
+    if (mode === 'mobile') {
+        wrapper.classList.add('mobile-mode');
+        btnMobile.classList.add('active');
+        btnDesktop.classList.remove('active');
+    } else {
+        wrapper.classList.remove('mobile-mode');
+        btnDesktop.classList.add('active');
+        btnMobile.classList.remove('active');
+    }
+}
+
+function toggleTheme() {
+    document.body.classList.toggle('light-mode');
+}
+
+// Joylashuvni aniqlash
+function getLocation() {
+    const resultDiv = document.getElementById("result");
+    const t = translations[currentLang];
+    
+    if (navigator.geolocation) {
+        resultDiv.innerHTML = t.loc_access;
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const lat = position.coords.latitude;
+                const lon = position.coords.longitude;
+                fetchWeather(lat, lon, true);
+            },
+            (error) => {
+                resultDiv.innerHTML = t.loc_denied;
+            }
+        );
+    } else {
+        resultDiv.innerHTML = "Geolocation is not supported by this browser.";
+    }
+}
+
+async function getWeather() {
+    const city = document.getElementById("city").value;
+    const resultDiv = document.getElementById("result");
+    const t = translations[currentLang];
+
+    if (!city) {
+        // Agar shahar yozilmagan bo'lsa, avtomatik joylashuvni so'rash
+        getLocation();
+        return;
+    }
+    
+    fetchWeather(city, null, false);
+}
+
+async function fetchWeather(query, lon, isCoords) {
+    const resultDiv = document.getElementById("result");
+    const t = translations[currentLang];
+    
+    let url = "";
+    if (isCoords) {
+        url = `https://api.openweathermap.org/data/2.5/weather?lat=${query}&lon=${lon}&appid=${apiKey}&units=metric&lang=${currentLang}`;
+    } else {
+        url = `https://api.openweathermap.org/data/2.5/weather?q=${query}&appid=${apiKey}&units=metric&lang=${currentLang}`;
+    }
+
+    try {
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            if (!isCoords) {
+                resultDiv.innerHTML = `${t.error_not_found}<br><br><button class="location-btn" onclick="getLocation()" style="width:100%">${t.loc_access.replace('...', '')}</button>`;
+            } else {
+                resultDiv.innerHTML = t.error_net;
+            }
+            return;
+        }
+
+        const data = await response.json();
+        
+        // Quyosh chiqishi va botishi vaqtini formatlash
+        const sunrise = new Date(data.sys.sunrise * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        const sunset = new Date(data.sys.sunset * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+        resultDiv.innerHTML = `
+            <h2>${data.name}, ${data.sys.country}</h2>
+            <h1>${Math.round(data.main.temp)}°C</h1>
+            <p>${data.weather[0].description}</p>
+            
+            <div class="details-grid">
+                <div>💧 ${t.humidity}: ${data.main.humidity}%</div>
+                <div>💨 ${t.wind}: ${data.wind.speed} m/s</div>
+                <div>🌡 ${t.feels_like}: ${Math.round(data.main.feels_like)}°C</div>
+                <div>⏲ ${t.pressure}: ${data.main.pressure} hPa</div>
+                <div>🌅 ${sunrise}</div>
+                <div>🌇 ${sunset}</div>
+            </div>
+        `;
+
+    } catch (error) {
+        resultDiv.innerHTML = t.error_net;
+        console.error(error);
+    }
+}
+
+// Boshlang'ich sozlamalar
+setLang('uz');
+</script>
+
+</body>
+</html>
